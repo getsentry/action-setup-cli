@@ -1,0 +1,53 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      - name: Install pinned version
+        uses: ./
+        with:
+          version: '3.6.2'
+
+      - name: Assert pinned version installed
+        run: |
+          set -euo pipefail
+          version=$(sentry-cli --version)
+          echo "$version"
+          [[ "$version" == "sentry-cli 3.6.2" ]]
+
+      - name: Install latest
+        uses: ./
+
+      - name: Assert latest runs
+        run: sentry-cli --version
+
+  bad-version:
+    name: Fails on a nonexistent version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      - name: Attempt install of a version that doesn't exist
+        id: install
+        continue-on-error: true
+        uses: ./
+        with:
+          version: '0.0.0-does-not-exist'
+
+      - name: Assert the previous step failed
+        if: steps.install.outcome != 'failure'
+        run: |
+          echo "::error::Expected the install step to fail for a nonexistent version"
+          exit 1
