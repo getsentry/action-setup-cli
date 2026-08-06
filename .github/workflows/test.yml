@@ -2,7 +2,7 @@ name: Test
 
 on:
   push:
-    branches: [main]
+    branches: [main, v4]
   pull_request:
 
 jobs:
@@ -18,20 +18,20 @@ jobs:
       - name: Install pinned version
         uses: ./
         with:
-          version: '3.6.2'
+          version: '0.41.0'
 
       - name: Assert pinned version installed
         run: |
           set -euo pipefail
-          version=$(sentry-cli --version)
+          version=$(sentry --version)
           echo "$version"
-          [[ "$version" == "sentry-cli 3.6.2" ]]
+          [[ "$version" == "0.41.0" ]]
 
       - name: Install latest
         uses: ./
 
       - name: Assert latest runs
-        run: sentry-cli --version
+        run: sentry --version
 
   bad-version:
     name: Fails on a nonexistent version

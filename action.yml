@@ -1,24 +1,24 @@
-name: 'Setup sentry-cli'
-description: 'Installs the sentry-cli binary for the current runner.'
+name: 'Setup Sentry CLI'
+description: 'Installs the Sentry CLI (getsentry/cli) binary for the current runner.'
 author: 'Sentry'
 
 inputs:
   version:
     description: >-
-      sentry-cli version to install (e.g. "3.6.2"). Defaults to the latest
+      Sentry CLI version to install (e.g. "0.41.0"). Defaults to the latest
       release.
     required: false
     default: 'latest'
 
 outputs:
   version:
-    description: 'The sentry-cli version that was installed.'
+    description: 'The Sentry CLI version that was installed.'
     value: ${{ steps.install.outputs.version }}
 
 runs:
   using: 'composite'
   steps:
-    - name: Download, verify, and install sentry-cli
+    - name: Download, verify, and install the Sentry CLI
       id: install
       shell: bash
       env:
@@ -27,7 +27,7 @@ runs:
       run: |
         set -euo pipefail
 
-        REPO="getsentry/sentry-cli"
+        REPO="getsentry/cli"
 
         if [[ "${INPUT_VERSION}" == "latest" ]]; then
           TAG=$(gh api "repos/${REPO}/releases/latest" --jq '.tag_name')
@@ -38,15 +38,17 @@ runs:
         case "$(uname -s)" in
           Linux)
             case "$(uname -m)" in
-              x86_64) ASSET="sentry-cli-Linux-x86_64" ;;
-              aarch64|arm64) ASSET="sentry-cli-Linux-aarch64" ;;
-              armv7l) ASSET="sentry-cli-Linux-armv7" ;;
-              i686) ASSET="sentry-cli-Linux-i686" ;;
+              x86_64) ASSET="sentry-linux-x64" ;;
+              aarch64|arm64) ASSET="sentry-linux-arm64" ;;
               *) echo "::error::Unsupported Linux architecture: $(uname -m)"; exit 1 ;;
             esac
             ;;
           Darwin)
-            ASSET="sentry-cli-Darwin-universal"
+            case "$(uname -m)" in
+              x86_64) ASSET="sentry-darwin-x64" ;;
+              arm64) ASSET="sentry-darwin-arm64" ;;
+              *) echo "::error::Unsupported macOS architecture: $(uname -m)"; exit 1 ;;
+            esac
             ;;
           *)
             echo "::error::Unsupported OS: $(uname -s). Only Linux and macOS are supported."
@@ -54,7 +56,7 @@ runs:
             ;;
         esac
 
-        echo "Resolving sentry-cli ${TAG} (${ASSET})..."
+        echo "Resolving Sentry CLI ${TAG} (${ASSET})..."
 
         EXPECTED_DIGEST=$(gh api "repos/${REPO}/releases/tags/${TAG}" \
           --jq ".assets[] | select(.name == \"${ASSET}\") | .digest")
@@ -67,7 +69,7 @@ runs:
 
         INSTALL_DIR="${RUNNER_TEMP}/sentry-cli-bin"
         mkdir -p "${INSTALL_DIR}"
-        BIN_PATH="${INSTALL_DIR}/sentry-cli"
+        BIN_PATH="${INSTALL_DIR}/sentry"
 
         echo "Downloading ${ASSET} ${TAG} via gh release download..."
         gh release download "${TAG}" -R "${REPO}" -p "${ASSET}" -O "${BIN_PATH}" --clobber
@@ -85,7 +87,7 @@ runs:
         echo "${INSTALL_DIR}" >> "${GITHUB_PATH}"
 
         echo "version=${TAG#v}" >> "${GITHUB_OUTPUT}"
-        echo "Installed sentry-cli ${TAG} to ${BIN_PATH}"
+        echo "Installed Sentry CLI ${TAG} to ${BIN_PATH}"
 
 branding:
   icon: 'terminal'
