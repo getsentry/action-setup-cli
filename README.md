@@ -19,4 +19,5 @@ Releases API, before adding it to `PATH`. Uses `gh` only — no `curl`.
 
 ## Platform support
 
-Linux (x86_64, aarch64, armv7, i686) and macOS (universal). No Windows yet.
+Linux (x86_64, aarch64, armv7, i686), macOS (universal), and Windows
+MSYS2 (x86_64, aarch64, i686).

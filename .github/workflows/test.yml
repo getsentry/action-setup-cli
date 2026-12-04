@@ -33,6 +33,46 @@ jobs:
       - name: Assert latest runs
         run: sentry-cli --version
 
+  windows-msys2:
+    name: test (${{ matrix.os }}, MSYS2 ${{ matrix.sys }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, sys: MINGW32 }
+          - { os: windows-latest, sys: UCRT64 }
+          - { os: windows-11-arm, sys: CLANGARM64 }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.sys }}
+          path-type: inherit
+          suppress-deprecation-warnings: msystem-mingw32
+
+      - name: Install pinned version
+        uses: ./
+        with:
+          version: '3.6.2'
+
+      - name: Assert pinned version installed
+        run: |
+          set -euo pipefail
+          version=$(sentry-cli --version)
+          echo "$version"
+          [[ "$version" == "sentry-cli 3.6.2" ]]
+
+      - name: Install latest
+        uses: ./
+
+      - name: Assert latest runs
+        run: sentry-cli --version
+
   bad-version:
     name: Fails on a nonexistent version
     runs-on: ubuntu-latest

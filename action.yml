@@ -24,6 +24,7 @@ runs:
       env:
         INPUT_VERSION: ${{ inputs.version }}
         GH_TOKEN: ${{ github.token }}
+        MSYS2_SYSTEM: ${{ env.MSYSTEM }}
       run: |
         set -euo pipefail
 
@@ -35,6 +36,7 @@ runs:
           TAG="${INPUT_VERSION}"
         fi
 
+        BIN_NAME="sentry-cli"
         case "$(uname -s)" in
           Linux)
             case "$(uname -m)" in
@@ -48,8 +50,17 @@ runs:
           Darwin)
             ASSET="sentry-cli-Darwin-universal"
             ;;
+          MINGW*)
+            case "${MSYS2_SYSTEM}" in
+              MINGW32) ASSET="sentry-cli-Windows-i686.exe" ;;
+              MINGW64|UCRT64|CLANG64) ASSET="sentry-cli-Windows-x86_64.exe" ;;
+              CLANGARM64) ASSET="sentry-cli-Windows-aarch64.exe" ;;
+              *) echo "::error::Unsupported MSYS2 environment: ${MSYS2_SYSTEM}"; exit 1 ;;
+            esac
+            BIN_NAME="sentry-cli.exe"
+            ;;
           *)
-            echo "::error::Unsupported OS: $(uname -s). Only Linux and macOS are supported."
+            echo "::error::Unsupported OS: $(uname -s). Only Linux, macOS, and Windows MSYS2 are supported."
             exit 1
             ;;
         esac
@@ -67,13 +78,13 @@ runs:
 
         INSTALL_DIR="${RUNNER_TEMP}/sentry-cli-bin"
         mkdir -p "${INSTALL_DIR}"
-        BIN_PATH="${INSTALL_DIR}/sentry-cli"
+        BIN_PATH="${INSTALL_DIR}/${BIN_NAME}"
 
         echo "Downloading ${ASSET} ${TAG} via gh release download..."
         gh release download "${TAG}" -R "${REPO}" -p "${ASSET}" -O "${BIN_PATH}" --clobber
 
         echo "Verifying sha256 against the digest GitHub recorded for this asset..."
-        ACTUAL_SHA256=$(sha256sum "${BIN_PATH}" | cut -d' ' -f1)
+        ACTUAL_SHA256=$(sha256sum < "${BIN_PATH}" | cut -d' ' -f1)
         if [[ "${ACTUAL_SHA256}" != "${EXPECTED_SHA256}" ]]; then
           echo "::error::Checksum mismatch for ${ASSET} ${TAG}. Expected ${EXPECTED_SHA256}, got ${ACTUAL_SHA256}"
           rm -f "${BIN_PATH}"
