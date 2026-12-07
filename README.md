@@ -41,12 +41,20 @@ message instead of `command not found`.
 
 ## Integrity
 
-`v2` runs Sentry CLI's own installer, the one behind
-`https://cli.sentry.dev/install` (`install.ps1` on Windows). It resolves the
-version through Sentry's release registry, downloads the zstd build (when `zstd` is installed) or the gzip build
-for the runner, and verifies its SHA-256 before installing it. The action
-leaves shell config and the user PATH alone and adds the install directory
-to `PATH` through `GITHUB_PATH`.
+`v2` runs Sentry CLI's own installer, `install` (`install.ps1` on Windows),
+the same scripts that `https://cli.sentry.dev/install` serves. The action
+fetches them from the getsentry/toolkit tag pinned in `installer.properties`
+and refuses to run a script whose SHA-256 doesn't match the pin, so a pinned
+action commit pins every script it runs. The installer resolves the CLI
+`version` through Sentry's release registry, downloads the zstd build (when
+`zstd` is installed) or the gzip build, and verifies its SHA-256 before
+installing it. The action leaves shell config and the user PATH alone and
+adds the install directory to `PATH` through `GITHUB_PATH`.
+
+The Update Dependencies workflow opens a PR when toolkit tags a new `cli@`
+release. It bumps the tag in `installer.properties`, and
+`scripts/pin-installer.sh` updates both hashes. To change the pin by hand,
+edit `version` and run `sh scripts/pin-installer.sh`.
 
 `v1` verifies the release asset's sha256 against the `digest` GitHub
 recorded for it via the Releases API.

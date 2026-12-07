@@ -59,3 +59,23 @@ jobs:
         run: |
           echo "::error::Expected the install step to fail for a nonexistent version"
           exit 1
+
+  bad-installer-hash:
+    name: Refuses an installer that does not match its pin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+
+      - name: Break the pinned installer hash
+        run: sed -i 's/^install_sha256=.*/install_sha256=0000/' installer.properties
+
+      - name: Attempt install with the broken pin
+        id: install
+        continue-on-error: true
+        uses: ./
+
+      - name: Fail if the install ran anyway
+        if: steps.install.outcome != 'failure'
+        run: exit 1
