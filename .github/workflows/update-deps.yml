@@ -1,0 +1,28 @@
+name: Update Dependencies
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  cli-installer:
+    name: CLI installer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      # The updater cancels its own earlier runs.
+      actions: write
+    steps:
+      - uses: getsentry/github-workflows/updater@81aaeda66dce00e85113047badc5581f5a8f5540 # 3.6.0
+        with:
+          path: installer.properties
+          name: Sentry CLI installer
+          pattern: '^cli@(?<version>[0-9.]+)$'
+          post-update-script: scripts/pin-installer.sh
+          changelog-entry: false
+          changelog-path: packages/cli/CHANGELOG.md
+          ssh-key: ${{ secrets.CI_DEPLOY_KEY }}

@@ -5,39 +5,47 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+env:
+  # Keep test failures out of the CLI installer's error reports.
+  SENTRY_CLI_NO_TELEMETRY: '1'
+
 jobs:
   test:
+    name: test (${{ matrix.os }}, ${{ matrix.version }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        version: ['4.5.0', 'latest']
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
 
-      - name: Install pinned version
+      - name: Install ${{ matrix.version }}
+        id: install
         uses: ./
         with:
-          version: '3.6.2'
+          version: ${{ matrix.version }}
 
-      - name: Assert pinned version installed
-        run: |
-          set -euo pipefail
-          version=$(sentry-cli --version)
-          echo "$version"
-          [[ "$version" == "sentry-cli 3.6.2" ]]
+      - name: Fail if the pinned version was not installed
+        if: matrix.version != 'latest' && steps.install.outputs.version != matrix.version
+        run: exit 1
 
-      - name: Install latest
-        uses: ./
-
-      - name: Assert latest runs
-        run: sentry-cli --version
+      - name: Run sentry from PATH in a later step
+        run: sentry --version
 
   bad-version:
     name: Fails on a nonexistent version
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
 
       - name: Attempt install of a version that doesn't exist
         id: install
@@ -51,3 +59,23 @@ jobs:
         run: |
           echo "::error::Expected the install step to fail for a nonexistent version"
           exit 1
+
+  bad-installer-hash:
+    name: Refuses an installer that does not match its pin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+
+      - name: Break the pinned installer hash
+        run: sed -i 's/^install_sha256=.*/install_sha256=0000/' installer.properties
+
+      - name: Attempt install with the broken pin
+        id: install
+        continue-on-error: true
+        uses: ./
+
+      - name: Fail if the install ran anyway
+        if: steps.install.outcome != 'failure'
+        run: exit 1
