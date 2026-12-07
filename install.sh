@@ -19,7 +19,10 @@ trap 'cleanup; exit 1' INT TERM
 # The installers read these. They pick the build, verify its checksum, and
 # hand off to `sentry cli setup`.
 export SENTRY_INSTALL_DIR="$install_dir"
-if [ "$INPUT_VERSION" != "latest" ]; then
+# Clear a SENTRY_VERSION from the job's env so "latest" means latest.
+if [ "$INPUT_VERSION" = "latest" ]; then
+  unset SENTRY_VERSION
+else
   export SENTRY_VERSION="$INPUT_VERSION"
 fi
 
