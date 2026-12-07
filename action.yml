@@ -18,7 +18,7 @@ outputs:
 runs:
   using: 'composite'
   steps:
-    - name: Download, verify, and install Sentry CLI
+    - name: Install Sentry CLI
       id: install
       shell: bash
       env:

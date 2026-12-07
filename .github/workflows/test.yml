@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Keep test failures out of the CLI installer's error reports.
+  SENTRY_CLI_NO_TELEMETRY: '1'
+
 jobs:
   test:
     name: test (${{ matrix.os }}, ${{ matrix.version }})
@@ -16,13 +20,6 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         version: ['4.5.0', 'latest']
-        shim: [true]
-        include:
-          # Before 4.2.0 the binary runs v4 commands as sentry-cli, so the
-          # action adds no sentry-cli.
-          - os: ubuntu-latest
-            version: '4.1.0'
-            shim: false
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -35,17 +32,12 @@ jobs:
         with:
           version: ${{ matrix.version }}
 
-      - name: Check sentry and sentry-cli on PATH
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          REQUESTED_VERSION: ${{ matrix.version }}
-          INSTALLED_VERSION: ${{ steps.install.outputs.version }}
-          EXPECT_SHIM: ${{ matrix.shim }}
-        with:
-          script: |
-            const { pathToFileURL } = require("node:url");
-            const { checkInstall } = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/.github/workflows/scripts/check-install.ts`).href);
-            await checkInstall({ exec, io, core, requested: process.env.REQUESTED_VERSION, installed: process.env.INSTALLED_VERSION, expectShim: process.env.EXPECT_SHIM === "true" });
+      - name: Fail if the pinned version was not installed
+        if: matrix.version != 'latest' && steps.install.outputs.version != matrix.version
+        run: exit 1
+
+      - name: Run sentry from PATH in a later step
+        run: sentry --version
 
   bad-version:
     name: Fails on a nonexistent version

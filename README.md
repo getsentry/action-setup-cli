@@ -25,10 +25,10 @@ command to `sentry` and changed some commands and flags. See
 `version` also accepts the tag forms `v4.6.0` and `cli@4.6.0`. The `version`
 output is the version that was installed.
 
-From 4.2.0, the action also adds a `sentry-cli` command next to `sentry`
-unless the runner already has one. It runs no v4 commands: it prints that
-`sentry-cli` is now `sentry`, links the migration guide, and exits 1, so a
-v3 script fails with a clear message instead of `command not found`.
+On Linux and macOS, the installer also adds a `sentry-cli` command unless
+the runner already has one. It prints that `sentry-cli` is now `sentry`,
+links the migration guide, and exits 1, so a v3 script fails with a clear
+message instead of `command not found`.
 
 ### `v1`: Sentry CLI v3
 
@@ -41,18 +41,19 @@ v3 script fails with a clear message instead of `command not found`.
 
 ## Integrity
 
-`v2` resolves the version through Sentry's release registry (`app:sentry`),
-the same source as `https://cli.sentry.dev/install`. It downloads the gzipped
-build for the runner and verifies its SHA-256 against the registry before
-adding it to `PATH`. It runs no installer script.
+`v2` runs Sentry CLI's own installer, the one behind
+`https://cli.sentry.dev/install` (`install.ps1` on Windows). It resolves the
+version through Sentry's release registry, downloads the zstd build (when `zstd` is installed) or the gzip build
+for the runner, and verifies its SHA-256 before installing it. The action
+leaves shell config and the user PATH alone and adds the install directory
+to `PATH` through `GITHUB_PATH`.
 
 `v1` verifies the release asset's sha256 against the `digest` GitHub
 recorded for it via the Releases API.
 
 ## Platform support
 
-`v2`: Linux (x64, arm64, glibc), macOS (x64, arm64), and Windows (x64,
-arm64) through Git Bash. It needs `curl`, `jq`, and `gzip`, which
-GitHub-hosted runners have. musl (Alpine) is not supported.
+`v2`: whatever the CLI installer supports, which covers Linux, macOS, and
+Windows runners. It needs `curl`, plus `pwsh` on Windows.
 
 `v1`: Linux (x86_64, aarch64, armv7, i686) and macOS (universal).
