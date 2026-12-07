@@ -5,39 +5,55 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
+    name: test (${{ matrix.os }}, ${{ matrix.version }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        version: ['4.5.0', 'latest']
+        shim: [true]
+        include:
+          # Before 4.2.0 the binary runs v4 commands as sentry-cli, so the
+          # action adds no sentry-cli.
+          - os: ubuntu-latest
+            version: '4.1.0'
+            shim: false
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
 
-      - name: Install pinned version
+      - name: Install ${{ matrix.version }}
+        id: install
         uses: ./
         with:
-          version: '3.6.2'
+          version: ${{ matrix.version }}
 
-      - name: Assert pinned version installed
-        run: |
-          set -euo pipefail
-          version=$(sentry-cli --version)
-          echo "$version"
-          [[ "$version" == "sentry-cli 3.6.2" ]]
-
-      - name: Install latest
-        uses: ./
-
-      - name: Assert latest runs
-        run: sentry-cli --version
+      - name: Check sentry and sentry-cli on PATH
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          REQUESTED_VERSION: ${{ matrix.version }}
+          INSTALLED_VERSION: ${{ steps.install.outputs.version }}
+          EXPECT_SHIM: ${{ matrix.shim }}
+        with:
+          script: |
+            const { pathToFileURL } = require("node:url");
+            const { checkInstall } = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/.github/workflows/scripts/check-install.ts`).href);
+            await checkInstall({ exec, io, core, requested: process.env.REQUESTED_VERSION, installed: process.env.INSTALLED_VERSION, expectShim: process.env.EXPECT_SHIM === "true" });
 
   bad-version:
     name: Fails on a nonexistent version
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
 
       - name: Attempt install of a version that doesn't exist
         id: install

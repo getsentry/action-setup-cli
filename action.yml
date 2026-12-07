@@ -1,91 +1,29 @@
-name: 'Setup sentry-cli'
-description: 'Installs the sentry-cli binary for the current runner.'
+name: 'Setup Sentry CLI'
+description: 'Installs Sentry CLI v4 (the sentry binary) for the current runner.'
 author: 'Sentry'
 
 inputs:
   version:
     description: >-
-      sentry-cli version to install (e.g. "3.6.2"). Defaults to the latest
+      Sentry CLI version to install (e.g. "4.6.0"). Defaults to the latest
       release.
     required: false
     default: 'latest'
 
 outputs:
   version:
-    description: 'The sentry-cli version that was installed.'
+    description: 'The Sentry CLI version that was installed.'
     value: ${{ steps.install.outputs.version }}
 
 runs:
   using: 'composite'
   steps:
-    - name: Download, verify, and install sentry-cli
+    - name: Download, verify, and install Sentry CLI
       id: install
       shell: bash
       env:
         INPUT_VERSION: ${{ inputs.version }}
-        GH_TOKEN: ${{ github.token }}
-      run: |
-        set -euo pipefail
-
-        REPO="getsentry/sentry-cli"
-
-        if [[ "${INPUT_VERSION}" == "latest" ]]; then
-          TAG=$(gh api "repos/${REPO}/releases/latest" --jq '.tag_name')
-        else
-          TAG="${INPUT_VERSION}"
-        fi
-
-        case "$(uname -s)" in
-          Linux)
-            case "$(uname -m)" in
-              x86_64) ASSET="sentry-cli-Linux-x86_64" ;;
-              aarch64|arm64) ASSET="sentry-cli-Linux-aarch64" ;;
-              armv7l) ASSET="sentry-cli-Linux-armv7" ;;
-              i686) ASSET="sentry-cli-Linux-i686" ;;
-              *) echo "::error::Unsupported Linux architecture: $(uname -m)"; exit 1 ;;
-            esac
-            ;;
-          Darwin)
-            ASSET="sentry-cli-Darwin-universal"
-            ;;
-          *)
-            echo "::error::Unsupported OS: $(uname -s). Only Linux and macOS are supported."
-            exit 1
-            ;;
-        esac
-
-        echo "Resolving sentry-cli ${TAG} (${ASSET})..."
-
-        EXPECTED_DIGEST=$(gh api "repos/${REPO}/releases/tags/${TAG}" \
-          --jq ".assets[] | select(.name == \"${ASSET}\") | .digest")
-
-        if [[ -z "${EXPECTED_DIGEST}" ]]; then
-          echo "::error::GitHub did not return a digest for ${ASSET} ${TAG} — refusing to install unverified"
-          exit 1
-        fi
-        EXPECTED_SHA256="${EXPECTED_DIGEST#sha256:}"
-
-        INSTALL_DIR="${RUNNER_TEMP}/sentry-cli-bin"
-        mkdir -p "${INSTALL_DIR}"
-        BIN_PATH="${INSTALL_DIR}/sentry-cli"
-
-        echo "Downloading ${ASSET} ${TAG} via gh release download..."
-        gh release download "${TAG}" -R "${REPO}" -p "${ASSET}" -O "${BIN_PATH}" --clobber
-
-        echo "Verifying sha256 against the digest GitHub recorded for this asset..."
-        ACTUAL_SHA256=$(sha256sum "${BIN_PATH}" | cut -d' ' -f1)
-        if [[ "${ACTUAL_SHA256}" != "${EXPECTED_SHA256}" ]]; then
-          echo "::error::Checksum mismatch for ${ASSET} ${TAG}. Expected ${EXPECTED_SHA256}, got ${ACTUAL_SHA256}"
-          rm -f "${BIN_PATH}"
-          exit 1
-        fi
-        echo "Checksum verified."
-
-        chmod +x "${BIN_PATH}"
-        echo "${INSTALL_DIR}" >> "${GITHUB_PATH}"
-
-        echo "version=${TAG#v}" >> "${GITHUB_OUTPUT}"
-        echo "Installed sentry-cli ${TAG} to ${BIN_PATH}"
+      run: sh "$GITHUB_ACTION_PATH/install.sh"
 
 branding:
   icon: 'terminal'
